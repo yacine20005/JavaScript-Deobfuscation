@@ -1,0 +1,698 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[margin=2.1cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{amsmath}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{accent}{HTML}{0284C7}
+\definecolor{tealok}{HTML}{0F766E}
+\definecolor{slate}{HTML}{475569}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{rulegray}{HTML}{CBD5E1}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=accent,citecolor=navy,
+  pdftitle={Désobfuscation JavaScript — étude de cas de rétro-ingénierie},
+  pdfauthor={Yacine Hamadouche}}
+\emergencystretch 3em
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.13}
+\setlist[itemize]{leftmargin=1.35em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.55em,itemsep=2pt,topsep=3pt}
+\titleformat{\section}{\large\bfseries\color{navy}}{\thesection}{0.65em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{navy}}{\thesubsection}{0.65em}{}
+\titlespacing*{\section}{0pt}{15pt}{5pt}
+\titlespacing*{\subsection}{0pt}{10pt}{3pt}
+\captionsetup{font=small,labelfont=bf}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{slate}{Portfolio — Rétro-ingénierie JavaScript}}
+\fancyhead[R]{\small\textcolor{slate}{\texttt{JavaScript-Deobfuscation}}}
+\fancyfoot[L]{\small\textcolor{slate}{Yacine Hamadouche}}
+\fancyfoot[R]{\small\textcolor{slate}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+
+\lstdefinelanguage{JS}{
+  morekeywords={function,var,let,const,return,for,if,else,do,while,typeof,new,await,async,true,false,null,of,in},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+  morestring=[b]'
+}
+\lstset{
+  language=JS,
+  basicstyle=\ttfamily\small\color{navy},
+  keywordstyle=\bfseries\color{accent},
+  commentstyle=\itshape\color{slate},
+  stringstyle=\color{tealok},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{rulegray},
+  breaklines=true,
+  breakatwhitespace=false,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  aboveskip=8pt,
+  belowskip=8pt
+}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\keyresult}[2]{\par\medskip\noindent\textbf{#1.}\enspace #2\par\medskip}
+
+\begin{document}
+
+% ============================================================================
+% PAGE DE GARDE
+% ============================================================================
+\begin{titlepage}
+  \thispagestyle{empty}
+  \begin{flushleft}
+    \textbf{\Large Yacine Hamadouche} \\
+    \textcolor{slate}{Master 1 Cybersécurité et science des données — Université Paris 8}
+  \end{flushleft}
+  \vspace{2.2cm}
+  \noindent\textcolor{accent}{\rule{\linewidth}{2pt}}
+  \vspace{0.8cm}
+  \begin{flushleft}
+    {\small\bfseries\textcolor{accent}{ÉTUDE DE CAS — RÉTRO-INGÉNIERIE ET SÉCURITÉ APPLICATIVE}}\\[0.4cm]
+    {\Huge\bfseries\textcolor{navy}{Désobfuscation JavaScript}}\\[0.5cm]
+    {\Large\textcolor{slate}{Rétro-ingénierie d'une extension de navigateur obfusquée : encodage fragmenté des chaînes, pièges anti-analyse et limites de la preuve}}
+  \end{flushleft}
+  \vspace{0.6cm}
+  \noindent\textcolor{rulegray}{\rule{\linewidth}{0.8pt}}
+  \vspace{1.2cm}
+
+  \noindent\begin{tabularx}{\linewidth}{@{}lY@{}}
+    \textbf{Auteur :} & Yacine HAMADOUCHE \\
+    \textbf{Objet d'étude :} & Fichier principal d'une extension de navigateur, 186\,363 octets sur une seule ligne \\
+    \textbf{Méthode :} & Analyse statique outillée (\emph{webcrack}, AST), rejouage du décodeur sous Node.js, reconstruction textuelle \\
+    \textbf{Dépôt :} & \url{https://github.com/yacine20005/JavaScript-Deobfuscation} \\
+    \textbf{Projet réalisé :} & Décembre 2025 \\
+  \end{tabularx}
+
+  \vfill
+  \noindent\fcolorbox{rulegray}{codebg}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \vspace{6pt}
+      \small\textbf{Résumé.} Ce rapport documente l'analyse d'un code JavaScript fortement obfusqué : le fichier principal d'une extension de navigateur, long de \textbf{186\,363 octets sur une seule ligne}. L'objectif n'était pas de produire un désobfuscateur général, mais de comprendre, par une démarche reproductible, comment un programme peut être rendu illisible tout en restant exécutable, et jusqu'où une analyse statique outillée permet de retrouver son sens. La protection reposait principalement sur une table de \textbf{1\,798 fragments de chaînes encodés numériquement}, référencés \textbf{4\,472 fois}, sur le renommage systématique des identifiants (1\,297 identifiants \texttt{\_0x...} distincts), sur la notation par crochets, sur l'obfuscation arithmétique des constantes et sur des pièges syntaxiques destinés à casser les formateurs. La méthode combine une restructuration par \emph{webcrack}, l'extraction du décodeur de chaînes dans un script Node.js maison, la neutralisation des pièges par filtrage textuel, puis la réinjection des chaînes et la fusion des concaténations. Le résultat rend lisibles des appels d'API et des structures de données auparavant invisibles, et révèle des indices sérieux --- champs d'identité, jeton d'accès, déchiffrement AES-GCM via WebCrypto --- sans pour autant suffire, en l'état des artefacts publiés, à prouver un comportement malveillant complet. Le rapport assume cette limite et en fait une leçon centrale : en rétro-ingénierie, distinguer ce qui est démontré de ce qui est seulement suggéré fait partie du travail.
+
+      \textbf{Mots-clés :} JavaScript, obfuscation, désobfuscation, rétro-ingénierie, analyse statique, extension de navigateur, sécurité applicative, WebCrypto.
+      \vspace{6pt}
+    \end{minipage}%
+  }
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ============================================================================
+\section{Introduction, problématique et étude bibliographique}
+% ============================================================================
+
+\subsection{Contexte et problématique}
+
+Le JavaScript livré à un navigateur est, par construction, lisible par celui
+qui le reçoit. L'obfuscation est la réponse classique à cette transparence :
+transformer le code pour qu'il conserve exactement son comportement tout en
+devenant coûteux à comprendre pour un humain. Elle sert des usages légitimes
+--- protection d'une logique métier, lutte contre la copie --- mais aussi des
+usages opaques, lorsqu'un programme veut soustraire son comportement à
+l'audit. C'est particulièrement sensible dans les extensions de navigateur,
+qui disposent de privilèges étendus : lecture et modification des pages
+visitées, accès au stockage local, observation du réseau et, selon les
+permissions accordées, manipulation des cookies et des jetons de session. Une
+extension est donc à la fois un vecteur d'attaque et de collecte de données de
+premier plan, et un objet d'audit naturel : avant de l'installer, ou lorsqu'un
+comportement suspect est signalé, il faut pouvoir répondre à la question
+« que fait réellement ce code ? ». Quand le code est obfusqué, cette question
+devient un problème de rétro-ingénierie.
+
+Ce projet est né d'une question simple : à quoi ressemble, concrètement, un
+code « auto-défendu », et que faut-il pour le rendre à nouveau lisible ?
+Le dépôt qui en résulte,
+\texttt{yacine20005/\allowbreak JavaScript-Deobfuscation}, contient le fichier
+obfusqué d'origine, deux scripts d'analyse écrits pour l'occasion, des
+extraits de la table de chaînes décodée et un README décrivant la démarche.
+
+Trois questions ont guidé le travail :
+\begin{enumerate}
+  \item Quelles techniques rendent ce code illisible, et lesquelles portent
+        réellement la protection ?
+  \item Quelle chaîne d'outils --- existants puis maison --- permet de
+        retrouver le sens, étape par étape ?
+  \item Que peut-on affirmer de façon défendable sur le comportement du
+        programme une fois les chaînes récupérées, et où s'arrête la preuve ?
+\end{enumerate}
+
+La réponse courte est la suivante : presque toute la protection tient dans
+une seule idée, l'encodage fragmenté des chaînes ; une fois le décodeur isolé
+et rejoué, le programme redevient en grande partie lisible. En revanche,
+passer de « lisible » à « compris et prouvé » demande un travail d'audit que
+ce projet n'a qu'entamé.
+
+\subsection{Ce que l'obfuscation fait, et ne fait pas}
+
+Obfusquer n'est pas chiffrer. Un code chiffré ne peut pas s'exécuter sans clé ;
+un code obfusqué s'exécute tel quel, donc toute l'information nécessaire à son
+fonctionnement est présente dans le fichier livré. L'obfuscation ne crée pas
+un secret, elle crée un \emph{coût} : elle parie que le temps nécessaire pour
+comprendre le programme dépassera la motivation de l'analyste. La taxonomie de
+Collberg, Thomborson et Low~\cite{collberg} distingue les transformations
+lexicales (renommage, encodage des chaînes et des constantes), les
+transformations de flot de contrôle (aplatissement en machine à états,
+prédicats opaques au sens de Linn et Debray~\cite{linn}, code mort) et les
+mécanismes « anti-analyse » qui détectent ou gênent les outils de l'analyste.
+Schrittwieser et ses coauteurs~\cite{schrittwieser} montrent que, côté
+JavaScript, l'essentiel de la difficulté pratique tient à l'encodage des
+chaînes et à la suppression des points d'appui lexicaux, plutôt qu'à des
+transformations algorithmiques sophistiquées. Les obfuscateurs publics, dont
+le plus répandu est \emph{javascript-obfuscator}~\cite{jsobfuscator},
+industrialisent ces familles : tableau de chaînes encodé, renommage
+hexadécimal, notation par crochets, expressions arithmétiques, code mort et
+options « self-defending » qui cassent les formateurs. Le fichier étudié ici
+présente précisément cette signature, sans qu'il soit possible, en l'état, d'en
+identifier l'outil d'origine avec certitude.
+
+Corollaire important pour la suite : puisque le décodeur est livré avec le
+code, une stratégie d'analyse efficace consiste souvent à \emph{réutiliser le
+décodeur de l'adversaire} plutôt qu'à réinventer le décodage. C'est exactement
+ce qui a fonctionné ici.
+
+% ============================================================================
+\section{Modélisation du schéma d'encodage}
+% ============================================================================
+
+Avant de décrire la démarche, il est utile de formaliser le mécanisme central,
+car c'est lui qui détermine à la fois la protection et sa parade.
+
+\subsection{Encodage numérique des fragments}
+
+Aucune chaîne sensible n'apparaît en clair. Le fichier commence par deux
+petites fonctions de décodage et un tableau \texttt{\$1} de 1\,798 entrées
+numériques (ou sous-tableaux de nombres). Chaque nombre $N$ encode jusqu'à
+deux caractères : ses 16 bits de poids faible et ses 16 bits de poids fort
+correspondent à deux unités de code UTF-16, remises dans l'ordre par
+inversion. Formellement, pour un entier $N > 0$ :
+\[
+  \mathrm{decode}(N) \;=\; \mathrm{reverse}\Big(
+    \big[\, (N \gg 16k) \mathbin{\&} \texttt{0xFFFF} \;\big|\; k = 0, 1, \dots
+    \text{ tant que } N \gg 16k > 0 \,\big] \setminus \{0\} \Big),
+\]
+puis chaque code est converti par \texttt{String.fromCharCode}. Par exemple,
+$N = \texttt{0x680069}$ donne les codes \texttt{0x69} (« i ») puis
+\texttt{0x68} (« h »), soit le fragment \texttt{"hi"} après inversion. Les
+chaînes longues sont découpées en fragments d'au plus 10 caractères (6,4 en
+moyenne), stockés comme sous-tableaux ou recomposés au point d'usage par
+concaténation : \texttt{\$1[0x145] + \$1[0x69b]} vaut
+\texttt{"testEventD" + "ispatching"}.
+
+\subsection{Pourquoi le découpage est le cœur de la protection}
+
+Ce découpage en fragments est le point le plus efficace du dispositif, pour
+trois raisons mesurables. D'abord, la table occupe à elle seule environ
+55\,300 caractères, soit près de 30\,\% du fichier : le vocabulaire du
+programme est littéralement le tiers du code livré, sous forme numérique.
+Ensuite, chaque fragment est réutilisé en moyenne
+$4\,472 / 1\,798 \approx 2{,}5$ fois, ce qui mutualise le coût d'encodage.
+Enfin, et c'est le point décisif, même après décodage de la table on obtient
+des morceaux comme \texttt{"Network re"}, \texttt{"manifestVe"} ou
+\texttt{"phoneNumbe"} : une recherche textuelle de \texttt{accessToken} ou de
+\texttt{cookie} dans la table ne donne rien, car ces mots n'existent qu'après
+concaténation au point d'usage (518 séquences de concaténation sur l'ensemble
+du fichier). Il faut donc réinjecter les fragments dans le code \emph{puis}
+fusionner les concaténations pour retrouver des identifiants cherchables.
+Autrement dit, la protection ne cache pas seulement les chaînes : elle cache
+les \emph{mots}, et avec eux tous les points d'entrée habituels de l'audit
+(recherche de noms d'API, de champs, de domaines).
+
+% ============================================================================
+\section{Corpus et protocole d'analyse}
+% ============================================================================
+
+\subsection{Le corpus}
+
+Le dépôt contient six fichiers. Le tableau~\ref{tab:corpus} les décrit, et le
+tableau~\ref{tab:mesures} donne les mesures effectuées sur le fichier
+obfusqué. Ces chiffres ont été obtenus par comptage textuel direct sur le
+fichier publié ; ils sont donc vérifiables par quiconque clone le dépôt.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule
+\textbf{Fichier} & \textbf{Rôle} \\
+\midrule
+\texttt{obfuscated.js} & Le programme analysé : 186\,363 octets, une seule ligne. \\
+\texttt{extract\_strings.js} & Script maison (33 lignes) : rejoue le décodeur et produit la table de chaînes. \\
+\texttt{rebuild.js} & Script maison (35 lignes) : réinjecte les chaînes dans le code et fusionne les concaténations. \\
+\texttt{deobfuscated.js} & Extrait publié : le décodeur formaté et le début de la table, en décimal. \\
+\texttt{strings.json} & Extrait publié de la table décodée (46 entrées, tronqué). \\
+\texttt{README.md} & Description de la démarche et des conclusions initiales. \\
+\bottomrule
+\end{tabularx}
+\caption{Contenu du dépôt \texttt{yacine20005/\allowbreak JavaScript-Deobfuscation}.}
+\label{tab:corpus}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Mesure} & \textbf{Valeur} \\
+\midrule
+Taille du fichier obfusqué & 186\,363 octets, 1 ligne \\
+Entrées de la table de chaînes (\$1) & 1\,798 fragments, tous distincts \\
+Part du fichier occupée par la table & $\approx$ 55\,300 caractères ($\approx$ 30\,\%) \\
+Références \texttt{\$1[...]} dans le code & 4\,472 (1\,797 indices distincts) \\
+Réutilisation moyenne d'un fragment & $\approx$ 2,5 références \\
+Longueur moyenne d'un fragment & 6,4 caractères (max. 10) \\
+Séquences de concaténation de fragments & 518 \\
+Identifiants de la forme \texttt{\_0x...} & 4\,014 occurrences, 1\,297 distincts \\
+Accès par crochets \texttt{[\$1[...]]} & 2\,157 \\
+Occurrences de \texttt{globalThis} & 170 \\
+Littéraux hexadécimaux dans le code & 11\,930 \\
+Expressions arithmétiques hexadécimales & $\approx$ 1\,515 \\
+Prédicats opaques \texttt{\$1[i] === \$1[i]} / \texttt{!==} & 28 / 30 \\
+Affectations invalides du type \texttt{f() \^{}= x} & 6 \\
+Fonctions / fonctions fléchées & 151 / 49 \\
+\bottomrule
+\end{tabular}
+\caption{Mesures sur \texttt{obfuscated.js} (comptage textuel).}
+\label{tab:mesures}
+\end{table}
+
+\subsection{Protocole d'analyse}
+
+La démarche a suivi quatre étapes, dans un ordre qui s'est imposé par les
+échecs successifs des outils standard. La figure~\ref{fig:pipeline} en donne
+la vue d'ensemble.
+\begin{enumerate}
+  \item \textbf{Restructuration initiale} avec \emph{webcrack}~\cite{webcrack},
+        un outil de désobfuscation fondé sur l'arbre syntaxique abstrait
+        (AST) : pliage de constantes simples, séparation des modules du
+        bundle, dé-minification. Résultat : un code structuré mais
+        « sémantiquement vide », car toute la logique reposait sur la table
+        \texttt{\$1} encore encodée.
+  \item \textbf{Récupération dynamique des chaînes} : extraction du décodeur
+        et des données brutes, puis exécution contrôlée sous Node.js
+        (\texttt{extract\_strings.js}) pour produire la correspondance
+        indice $\rightarrow$ fragment.
+  \item \textbf{Neutralisation des pièges anti-formatage} par filtrage
+        textuel (\texttt{sed}), afin de rendre le code acceptable par les
+        formateurs et linters.
+  \item \textbf{Reconstruction sémantique} (\texttt{rebuild.js}) :
+        remplacement de chaque \texttt{\$1[indice]} par le fragment
+        correspondant, puis fusion des concaténations de chaînes adjacentes.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=6mm,
+  every node/.style={align=center, rounded corners=2pt, minimum height=11mm,
+    text width=30mm, font=\small, fill=codebg, draw=rulegray},
+  arr/.style={-{Stealth[length=2.2mm]}, color=slate, thick}]
+  \node (src) {\texttt{obfuscated.js}\\186\,363 octets, 1 ligne};
+  \node (wc) [right=of src] {\emph{webcrack} (AST)\\structure sans sens};
+  \node (ext) [right=of wc] {\texttt{extract\_strings.js}\\rejouage du décodeur};
+  \node (tab) [below=of ext] {Table décodée\\1\,798 fragments};
+  \node (reb) [left=of tab] {\texttt{rebuild.js}\\réinjection + fusion};
+  \node (out) [left=of reb] {Code lisible\\API et champs visibles};
+  \draw[arr] (src) -- (wc);
+  \draw[arr] (wc) -- (ext);
+  \draw[arr] (ext) -- (tab);
+  \draw[arr] (tab) -- (reb);
+  \draw[arr] (reb) -- (out);
+\end{tikzpicture}
+\caption{Chaîne de désobfuscation : l'outil généraliste structure, les scripts
+maison (68 lignes au total) produisent l'essentiel de la valeur sémantique.}
+\label{fig:pipeline}
+\end{figure}
+
+Deux précautions méthodologiques méritent d'être signalées. D'une part, le
+programme analysé n'a jamais été exécuté dans un navigateur ni installé comme
+extension : seul le décodeur de chaînes, isolé, a été rejoué. D'autre part, ce
+rejouage repose sur \texttt{eval} appliqué au tableau extrait ; c'est
+acceptable sur un tableau de nombres inspecté au préalable, mais ce serait une
+faute sur un contenu non vérifié. Une version durcie analyserait le tableau
+avec un parseur plutôt qu'avec \texttt{eval}.
+
+% ============================================================================
+\section{Techniques d'obfuscation observées}
+% ============================================================================
+
+Le tableau~\ref{tab:taxonomie} rattache chaque technique observée à la
+taxonomie de Collberg et al.~\cite{collberg} et évalue son rôle réel dans la
+protection, tel qu'il ressort de l'analyse. Le constat principal est un
+déséquilibre : une seule famille --- l'encodage lexical des chaînes --- porte
+la protection, les autres sont cosmétiques ou anti-outillage.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}lYl@{}}
+\toprule
+\textbf{Technique} & \textbf{Manifestation mesurée} & \textbf{Rôle réel} \\
+\midrule
+Encodage des chaînes & Table \texttt{\$1} : 1\,798 fragments, 4\,472 références, 518 concaténations & \textbf{Central} \\
+Renommage & 1\,297 identifiants \texttt{\_0x...} distincts & Cosmétique \\
+Notation par crochets & 2\,157 accès \texttt{[\$1[...]]}, 170 \texttt{globalThis} & Cosmétique \\
+Constantes arithmétiques & $\approx$ 1\,515 expressions hexadécimales & Cosmétique \\
+Prédicats opaques & 58 comparaisons d'un fragment à lui-même & Flot de contrôle \\
+Pièges syntaxiques & 6 affectations invalides \texttt{f() \^{}= x} & Anti-outillage \\
+Compression du flot & 376 ternaires, opérateur virgule massif, 2 \texttt{switch} & Densité \\
+\bottomrule
+\end{tabularx}
+\caption{Techniques observées, rattachées à la taxonomie de
+Collberg~\cite{collberg}, et leur rôle effectif.}
+\label{tab:taxonomie}
+\end{table}
+
+\subsection{Renommage, notation par crochets, constantes}
+
+Autour de la table, les transformations classiques s'accumulent : 1\,297
+identifiants distincts de la forme \texttt{\_0x...}, 2\,157 accès par crochets
+du type \texttt{objet[\$1[indice]]} là où la notation pointée suffirait, 170
+passages par \texttt{globalThis} pour atteindre les API du navigateur sans les
+nommer, et environ 1\,515 expressions arithmétiques hexadécimales du type
+\texttt{0x1a31 + 0x21d8 + -0x2881 * 0x1} à la place de constantes simples.
+Prises isolément, ces transformations sont cosmétiques ; combinées à la table
+de chaînes, elles suppriment tous les points d'appui habituels de la lecture :
+ni noms, ni chaînes, ni constantes reconnaissables. Un formateur et un pliage
+de constantes en viennent à bout, mais ils ne produisent du sens que si le
+vocabulaire a été récupéré par ailleurs.
+
+\subsection{Prédicats opaques et pièges syntaxiques}
+
+Le code contient 58 comparaisons d'un fragment à lui-même
+(\texttt{\$1[i] === \$1[i]} ou \texttt{!==}), dont l'issue est connue d'avance :
+ce sont des prédicats opaques au sens de Linn et Debray~\cite{linn}, qui
+orientent le flux de contrôle vers la branche réelle tout en donnant l'illusion
+d'un test, la branche morte pouvant contenir du code leurre. Plus agressif
+encore, on trouve 6 affectations syntaxiquement invalides du type
+\texttt{oqQoY() \^{}= sCzbF;} : affecter une valeur au résultat d'un appel de
+fonction n'a pas de sens en JavaScript, et ces expressions font échouer les
+formateurs et certains parseurs. C'est le mécanisme « auto-défendu » le plus
+concret du fichier : il ne protège pas le secret, il casse les outils de
+l'analyste. Sa parade est triviale une fois le piège identifié --- commenter
+ces expressions par filtrage textuel --- mais il fallait d'abord comprendre
+pourquoi les outils échouaient.
+
+En revanche, l'aplatissement complet du flux de contrôle, souvent cité dans
+les obfuscateurs commerciaux, n'est pas la caractéristique dominante ici :
+2 \texttt{switch} seulement, mais un usage massif de l'opérateur virgule et de
+376 ternaires, qui compressent la logique en expressions denses. La protection
+est donc moins « algorithmique » que « lexicale » : elle cache les mots, pas
+tant la structure.
+
+% ============================================================================
+\section{Implémentation de la désobfuscation}
+% ============================================================================
+
+\subsection{Le décodeur livré avec le code}
+
+Le listing~\ref{lst:decodeur} montre les deux fonctions de décodage, formatées.
+Elles sont courtes, sans dépendance, et c'est précisément ce qui rend la parade
+possible : le décodeur est un programme complet et autonome, livré avec les
+données qu'il décode.
+
+\begin{lstlisting}[caption={Le décodeur livré avec le code (formaté).},label={lst:decodeur}]
+function a7_0x73a(num) {
+  let dec = []; let cur = num;
+  do {
+    let ch = cur & 65535;
+    if (ch > 0) dec.push(ch);
+    cur >>= 16;
+  } while (cur > 0);
+  return dec.reverse();
+}
+function a7_0x9a3(obj) {
+  for (const key in obj) {
+    const numbers = obj[key]; let r = [];
+    if (typeof numbers === "number") r = a7_0x73a(numbers);
+    else for (let i = 0; i < numbers.length; i++)
+      r.push(...a7_0x73a(numbers[i]));
+    obj[key] = String.fromCharCode(...r);
+  }
+  return obj;
+}
+var $1 = a7_0x9a3([0x680069, 0x6b0075,
+  [0x4f006e, 0x6c0079, 0x460061, 0x6e0073], /* ... 1795 entrees ... */ ]);
+\end{lstlisting}
+
+\subsection{Extraction des chaînes}
+
+Le script \texttt{extract\_strings.js} (33 lignes) reproduit les deux fonctions
+de décodage, lit le fichier source, en extrait le tableau passé à
+\texttt{a7\_0x9a3} par expression régulière, l'évalue, le décode et écrit la
+correspondance dans \texttt{strings.json}. L'idée directrice est celle énoncée
+en section~1 : le décodeur est livré, il suffit de le rejouer hors du
+programme, sur les seules données. Le résultat est la table complète des
+1\,798 fragments --- le README annonce « plus de 1\,700 chaînes », ce que le
+comptage confirme (1\,798 entrées, toutes distinctes).
+
+\subsection{Reconstruction}
+
+Le script \texttt{rebuild.js} (35 lignes) parcourt récursivement un dossier de
+fichiers décodés, remplace par expression régulière chaque
+\texttt{\$1[indice]} (décimal ou hexadécimal) par le fragment correspondant
+entre guillemets, puis fusionne les concaténations adjacentes en supprimant les
+séquences \texttt{" + "}. L'effet est spectaculaire sur les appels d'API, comme
+le montrent les listings~\ref{lst:avant} et~\ref{lst:apres}, tirés de la fin du
+fichier.
+
+\begin{lstlisting}[caption={Avant reconstruction (extrait réel).},label={lst:avant}]
+globalThis[$1[0x6a9]][$1[0x282]][$1[0x690]][$1[0x576]](
+  { [$1[0x145] + $1[0x69b]]: globalThis[$1[0x641]][$1[0x5b]]() },
+  () => { /* ... */ });
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Après réinjection des fragments et fusion.},label={lst:apres}]
+chrome.storage.local.set(
+  { testEventDispatching: Math.random() },
+  () => { /* ... */ });
+\end{lstlisting}
+
+On passe d'une expression opaque à un appel d'API d'extension parfaitement
+identifiable~\cite{chromestorage}. C'est ce moment --- où
+\texttt{chrome.storage.local} apparaît --- qui valide la démarche : le
+programme redevient discutable, cherchable, auditable.
+
+Il faut cependant décrire honnêtement l'état des scripts publiés. Ce sont des
+outils d'occasion, pas un pipeline propre : \texttt{extract\_strings.js} lit
+\texttt{deobfuscated.js} plutôt que le fichier d'origine, \texttt{rebuild.js}
+attend un dossier \texttt{./decoded} absent du dépôt, le remplacement est
+purement textuel (aucune analyse AST, contrairement à ce que le README laisse
+entendre), la fusion des concaténations est une substitution naïve, et la
+conversion en notation pointée annoncée n'est pas implémentée. De même, les
+artefacts publiés sont des extraits : \texttt{deobfuscated.js} s'arrête après
+une soixantaine d'entrées sur un \texttt{["etc", "etc"...]} syntaxiquement
+incomplet, et \texttt{strings.json} ne contient que 46 entrées tronquées par
+un \texttt{"..."}. Le travail d'analyse a bien eu lieu, mais le dépôt n'en
+conserve pas une trace intégralement rejouable. Pour un portfolio, c'est le
+principal point à corriger (voir section~7).
+
+% ============================================================================
+\section{Résultats et observations}
+% ============================================================================
+
+Une fois les fragments réinjectés et fusionnés, le vocabulaire du programme
+devient lisible. Le tableau~\ref{tab:preuves} distingue explicitement trois
+niveaux d'affirmation, du fait vérifiable à l'interprétation non démontrée.
+Cette gradation est le résultat méthodologique principal du projet.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule
+\textbf{Niveau} & \textbf{Affirmations} \\
+\midrule
+\textbf{Vérifiable} dans les artefacts &
+Champs d'identité (\texttt{email}, \texttt{phoneNumbe[r]},
+\texttt{birth\_date}, \texttt{gender}, \texttt{username}, \texttt{userId},
+\texttt{accountID}) ; champ \texttt{accessToken} reconstruit par
+concaténation dans une structure de session ; références à plusieurs
+plateformes sociales et à leurs domaines ; chemin WebCrypto complet
+\texttt{crypto.subtle.importKey} puis \texttt{decrypt} en AES-GCM~\cite{mdn}. \\
+\addlinespace
+\textbf{Suggéré}, plausible &
+Le programme manipule des données personnelles, un jeton d'accès et du
+chiffrement symétrique authentifié : autant d'éléments qui justifient un
+audit approfondi avant toute installation. \\
+\addlinespace
+\textbf{Non démontré} en l'état &
+Collecte de données personnelles, vol de session et exfiltration chiffrée
+vers un serveur de commande et contrôle (conclusions du README initial) :
+le fichier lisible complet n'est pas dans le dépôt, le sens du flux de
+données ne peut pas être établi à partir de fragments, et le chemin AES-GCM
+identifié est un \emph{déchiffrement}, ce qui suggère au moins une réception
+de données chiffrées plutôt qu'un envoi. \\
+\bottomrule
+\end{tabularx}
+\caption{Gradation des affirmations : ce que les artefacts démontrent, ce
+qu'ils suggèrent, ce qu'ils ne démontrent pas.}
+\label{tab:preuves}
+\end{table}
+
+Affirmer un comportement malveillant exigerait de suivre, dans le code
+reconstruit, le trajet complet des données depuis leur capture jusqu'à leur
+destination réseau. Ce travail reste à faire, et le présenter comme fait
+serait malhonnête. Aucun endpoint ni identifiant sensible extrait du code n'est
+d'ailleurs publié dans ce rapport.
+
+\keyresult{RÉSULTAT}{La désobfuscation produit de la \emph{lisibilité}, pas
+automatiquement de la \emph{preuve}. Le vocabulaire retrouvé suffit à
+justifier un audit ; il ne suffit pas à conclure à un vol de session.}
+
+% ============================================================================
+\section{Analyse critique, limites et reproductibilité}
+% ============================================================================
+
+\subsection{Ce que j'ai appris}
+
+\textbf{La protection tient à une idée, pas à leur nombre.} Renommage,
+crochets, arithmétique hexadécimale et prédicats opaques impressionnent, mais
+ils ne résistent pas à un formateur et à un pliage de constantes. La seule
+transformation qui a réellement bloqué l'analyse est l'encodage fragmenté des
+chaînes, parce qu'elle supprime le vocabulaire du programme. Symétriquement,
+une seule idée a débloqué l'analyse : rejouer le décodeur livré.
+
+\textbf{Les outils généralistes atteignent vite leur limite.} \emph{webcrack}
+a fourni une structure propre en quelques secondes, puis s'est arrêté là où
+commençait le vrai problème, spécifique à ce fichier. Les 68 lignes de scripts
+maison qui ont suivi ont produit l'essentiel de la valeur. En rétro-ingénierie,
+savoir écrire vite un petit outil ciblé vaut souvent mieux que maîtriser un
+gros outil générique.
+
+\textbf{Les pièges visent l'outillage, pas l'analyste.} Les affectations
+invalides ne cachent rien ; elles font échouer Prettier et les parseurs, et
+découragent. Les identifier a demandé de lire le message d'erreur comme une
+information plutôt que comme un échec : l'endroit où l'outil casse est
+exactement l'endroit que l'auteur voulait protéger des outils.
+
+\textbf{Lire n'est pas prouver.} Enfin, ce projet m'a appris la prudence
+d'audit : des noms de champs inquiétants sont des indices, pas des verdicts.
+La frontière entre « ce code manipule des jetons et des données personnelles »
+--- démontré --- et « ce code vole des sessions » --- non démontré en l'état
+--- doit rester explicite, surtout lorsqu'on publie.
+
+\subsection{Limites}
+
+Les limites sont de trois ordres. \emph{Artefacts} : extraits tronqués,
+pipeline non rejouable de bout en bout, remplacement textuel fragile.
+\emph{Méthode} : analyse purement statique, sans exécution instrumentée ni
+observation réseau, qui seule permettrait de trancher le sens des flux de
+données ; pas de renommage sémantique des 1\,297 identifiants \texttt{\_0x...},
+qui restent le principal obstacle à une lecture complète. \emph{Portée} : un
+seul fichier, une seule famille d'obfuscation, aucun test de généralisation.
+
+\subsection{Reproductibilité : état et corrections à apporter}
+
+Le tableau~\ref{tab:repro} dresse l'état de reproductibilité du dépôt et les
+corrections qui transformeraient cette étude exploratoire en audit rejouable
+par un tiers.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}YlY@{}}
+\toprule
+\textbf{Élément} & \textbf{État} & \textbf{Correction} \\
+\midrule
+Table décodée complète & Extrait (46 entrées) & Publier les 1\,798 fragments \\
+Fichier reconstruit & Absent / tronqué & Publier, ou régénérer par script \\
+Pipeline de bout en bout & Dossier \texttt{./decoded} absent & Un seul script depuis \texttt{obfuscated.js} \\
+Décodage du tableau & \texttt{eval} & Parseur AST (Babel) \\
+Remplacement des références & Regex textuelle & Transformation AST \\
+Notation pointée & Annoncée, non implémentée & Implémenter ou retirer l'annonce \\
+\bottomrule
+\end{tabularx}
+\caption{Reproductibilité du dépôt : état constaté et corrections.}
+\label{tab:repro}
+\end{table}
+
+Les perspectives naturelles seraient : reconstruire le fichier lisible complet
+avec un vrai pipeline AST plutôt que par regex ; appliquer un renommage assisté
+par le contexte d'usage ; exécuter l'extension dans un environnement isolé et
+instrumenté pour observer ses requêtes ; et comparer ce schéma d'encodage à
+ceux des obfuscateurs publics~\cite{jsobfuscator} pour identifier l'outil
+d'origine. Chacun de ces chantiers transformerait cette étude exploratoire en
+audit complet.
+
+% ============================================================================
+\section{Conclusion}
+% ============================================================================
+
+Ce projet a consisté à rendre lisible un programme de 186\,363 octets conçu pour ne pas
+l'être. La méthode --- restructuration par AST, rejouage du décodeur de
+chaînes, neutralisation des pièges syntaxiques, réinjection et fusion des
+fragments --- a fonctionné là où elle devait : les API, les champs de données
+et les mécanismes cryptographiques du programme sont redevenus visibles et
+discutables. Elle a aussi montré ses limites : sans fichier reconstruit
+complet ni observation dynamique, les conclusions sur le comportement réel de
+l'extension restent des hypothèses étayées, pas des faits. C'est précisément
+cette frontière, entre ce que la technique révèle et ce qu'elle ne prouve pas,
+que ce rapport a voulu documenter.
+
+\medskip
+\noindent\textbf{Dépôt :} \url{https://github.com/yacine20005/JavaScript-Deobfuscation}
+
+% ============================================================================
+\appendix
+\section{Fil conducteur de reproduction}
+% ============================================================================
+
+\begin{enumerate}
+  \item Cloner le dépôt et vérifier les mesures du tableau~\ref{tab:mesures}
+        par comptage textuel sur \texttt{obfuscated.js}.
+  \item Passer le fichier dans \emph{webcrack} : constater une structure
+        propre mais un vocabulaire toujours encodé dans \texttt{\$1}.
+  \item Isoler les deux fonctions de décodage et le tableau ; les rejouer sous
+        Node.js pour obtenir les 1\,798 fragments.
+  \item Commenter les 6 affectations invalides pour rendre le code acceptable
+        par un formateur.
+  \item Réinjecter les fragments, fusionner les concaténations, puis chercher
+        les identifiants redevenus lisibles (\texttt{chrome.storage},
+        \texttt{accessToken}, \texttt{AES-GCM}).
+  \item Conclure en gradant chaque affirmation selon le
+        tableau~\ref{tab:preuves}, sans dépasser ce que les artefacts
+        démontrent.
+\end{enumerate}
+
+% ============================================================================
+\begin{thebibliography}{9}
+\bibitem{collberg} C. Collberg, C. Thomborson, D. Low, « A Taxonomy of
+  Obfuscating Transformations », rapport technique, University of Auckland,
+  1997.
+\bibitem{linn} C. Linn, S. Debray, « Obfuscation of Executable Code to Improve
+  Resistance to Static Disassembly », \emph{Proceedings of ACM CCS}, 2003.
+\bibitem{schrittwieser} S. Schrittwieser, S. Katzenbeisser, J. Kinder,
+  G. Merzdovnik, E. Weippl, « Protecting Code Against Static and Dynamic
+  Analysis », \emph{Information Security Technical Report}, 2016.
+\bibitem{jsobfuscator} \emph{javascript-obfuscator} — obfuscateur JavaScript
+  public (tableau de chaînes, renommage hexadécimal, self-defending).
+  \url{https://github.com/javascript-obfuscator/javascript-obfuscator}
+\bibitem{webcrack} \emph{webcrack} — outil de désobfuscation JavaScript fondé
+  sur l'AST. \url{https://github.com/j4k0xb/webcrack}
+\bibitem{mdn} MDN Web Docs, « Web Crypto API » et \texttt{SubtleCrypto} :
+  \texttt{importKey}, \texttt{decrypt}, AES-GCM.
+\bibitem{chromestorage} Documentation Chrome Extensions, API
+  \texttt{chrome.storage}.
+\end{thebibliography}
+
+\end{document}

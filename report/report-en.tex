@@ -1,0 +1,637 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[margin=2.1cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{amsmath}
+\usepackage{float}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+\definecolor{navy}{HTML}{0F172A}
+\definecolor{accent}{HTML}{0284C7}
+\definecolor{tealok}{HTML}{0F766E}
+\definecolor{slate}{HTML}{475569}
+\definecolor{codebg}{HTML}{F8FAFC}
+\definecolor{rulegray}{HTML}{CBD5E1}
+\hypersetup{colorlinks=true,linkcolor=navy,urlcolor=accent,citecolor=navy,
+  pdftitle={JavaScript Deobfuscation — a reverse-engineering case study},
+  pdfauthor={Yacine Hamadouche}}
+\emergencystretch 3em
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.13}
+\setlist[itemize]{leftmargin=1.35em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.55em,itemsep=2pt,topsep=3pt}
+\titleformat{\section}{\large\bfseries\color{navy}}{\thesection}{0.65em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{navy}}{\thesubsection}{0.65em}{}
+\titlespacing*{\section}{0pt}{15pt}{5pt}
+\titlespacing*{\subsection}{0pt}{10pt}{3pt}
+\captionsetup{font=small,labelfont=bf}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{slate}{Portfolio — JavaScript reverse engineering}}
+\fancyhead[R]{\small\textcolor{slate}{\texttt{JavaScript-Deobfuscation}}}
+\fancyfoot[L]{\small\textcolor{slate}{Yacine Hamadouche}}
+\fancyfoot[R]{\small\textcolor{slate}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\lstdefinelanguage{JS}{
+  morekeywords={function,var,let,const,return,for,if,else,do,while,typeof,new,await,async,true,false,null,of,in},
+  sensitive=true, morecomment=[l]{//}, morecomment=[s]{/*}{*/},
+  morestring=[b]", morestring=[b]'}
+\lstset{language=JS, basicstyle=\ttfamily\small\color{navy},
+  keywordstyle=\bfseries\color{accent}, commentstyle=\itshape\color{slate},
+  stringstyle=\color{tealok}, backgroundcolor=\color{codebg}, frame=single,
+  rulecolor=\color{rulegray}, breaklines=true, breakatwhitespace=false,
+  columns=fullflexible, keepspaces=true, showstringspaces=false,
+  aboveskip=8pt, belowskip=8pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\keyresult}[2]{\par\medskip\noindent\textbf{#1.}\enspace #2\par\medskip}
+\begin{document}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \begin{flushleft}
+    \textbf{\Large Yacine Hamadouche} \\
+    \textcolor{slate}{Master 1 in Cybersecurity and Data Science — Université Paris 8}
+  \end{flushleft}
+  \vspace{2.2cm}
+  \noindent\textcolor{accent}{\rule{\linewidth}{2pt}}
+  \vspace{0.8cm}
+  \begin{flushleft}
+    {\small\bfseries\textcolor{accent}{CASE STUDY — REVERSE ENGINEERING AND APPLICATION SECURITY}}\\[0.4cm]
+    {\Huge\bfseries\textcolor{navy}{JavaScript Deobfuscation}}\\[0.5cm]
+    {\Large\textcolor{slate}{Reverse engineering an obfuscated browser extension: fragmented string encoding, anti-analysis traps, and the limits of proof}}
+  \end{flushleft}
+  \vspace{0.6cm}
+  \noindent\textcolor{rulegray}{\rule{\linewidth}{0.8pt}}
+  \vspace{1.2cm}
+  \noindent\begin{tabularx}{\linewidth}{@{}lY@{}}
+    \textbf{Author:} & Yacine HAMADOUCHE \\
+    \textbf{Object of study:} & Main file of a browser extension, 186,363 bytes on a single line \\
+    \textbf{Method:} & Tool-assisted static analysis (\emph{webcrack}, AST), decoder replay under Node.js, textual reconstruction \\
+    \textbf{Repository:} & \url{https://github.com/yacine20005/JavaScript-Deobfuscation} \\
+    \textbf{Project carried out:} & December 2025 \\
+  \end{tabularx}
+  \vfill
+  \noindent\fcolorbox{rulegray}{codebg}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \vspace{6pt}
+      \small\textbf{Abstract.} This report documents the analysis of a heavily obfuscated JavaScript codebase: the main file of a browser extension, \textbf{186,363 bytes on a single line}. The goal was not to build a general-purpose deobfuscator, but to understand, through a reproducible approach, how a program can be made unreadable while remaining executable, and how far tool-assisted static analysis can recover its meaning. The protection relied mainly on a table of \textbf{1,798 numerically encoded string fragments}, referenced \textbf{4,472 times}, on systematic identifier renaming (1,297 distinct \texttt{\_0x...} identifiers), on bracket notation, on arithmetic obfuscation of constants, and on syntactic traps designed to break formatters. The method combines restructuring with \emph{webcrack}, extraction of the string decoder into a custom Node.js script, neutralisation of the traps by textual filtering, then string reinjection and concatenation merging. The result makes previously invisible API calls and data structures readable, and reveals serious clues --- identity fields, an access token, AES-GCM decryption via WebCrypto --- without, however, being sufficient, given the published artefacts, to prove fully malicious behaviour. The report embraces this limit and makes it a central lesson: in reverse engineering, distinguishing what is demonstrated from what is merely suggested is part of the job.
+
+      \textbf{Keywords:} JavaScript, obfuscation, deobfuscation, reverse engineering, static analysis, browser extension, application security, WebCrypto.
+      \vspace{6pt}
+    \end{minipage}%
+  }
+\end{titlepage}
+\tableofcontents
+\newpage
+
+\section{Introduction, problem statement and literature review}
+
+\subsection{Context and problem}
+
+JavaScript delivered to a browser is, by construction, readable by whoever
+receives it. Obfuscation is the classic response to this transparency:
+transforming the code so that it keeps exactly the same behaviour while
+becoming costly for a human to understand. It serves legitimate purposes ---
+protecting business logic, fighting copying --- but also opaque ones, when a
+program wants to shield its behaviour from auditing. This is especially
+sensitive for browser extensions, which hold extended privileges: reading and
+modifying visited pages, accessing local storage, observing network traffic
+and, depending on granted permissions, manipulating cookies and session
+tokens. An extension is therefore both a prime vector for attacks and data
+collection, and a natural audit target: before installing one, or when
+suspicious behaviour is reported, one must be able to answer the question
+``what does this code actually do?''. When the code is obfuscated, that
+question becomes a reverse-engineering problem.
+
+This project started from a simple question: what does ``self-defending'' code
+concretely look like, and what does it take to make it readable again?
+The resulting repository,
+\texttt{yacine20005/\allowbreak JavaScript-Deobfuscation}, contains the
+original obfuscated file, two analysis scripts written for the occasion,
+excerpts of the decoded string table, and a README describing the approach.
+
+Three questions guided the work:
+\begin{enumerate}
+  \item Which techniques make this code unreadable, and which ones actually
+        carry the protection?
+  \item Which tool chain --- existing tools, then custom ones --- recovers the
+        meaning, step by step?
+  \item What can be defensibly claimed about the program's behaviour once the
+        strings are recovered, and where does the proof stop?
+\end{enumerate}
+
+The short answer is this: almost all of the protection rests on a single
+idea, fragmented string encoding; once the decoder is isolated and replayed,
+the program becomes largely readable again. Moving from ``readable'' to
+``understood and proven'', however, requires audit work that this project only
+began.
+
+\subsection{What obfuscation does, and does not do}
+
+Obfuscating is not encrypting. Encrypted code cannot run without a key;
+obfuscated code runs as-is, so all the information needed for it to work is
+present in the delivered file. Obfuscation does not create a secret, it
+creates a \emph{cost}: it bets that the time needed to understand the program
+will exceed the analyst's motivation. The taxonomy of Collberg, Thomborson and
+Low~\cite{collberg} distinguishes lexical transformations (renaming, string
+and constant encoding), control-flow transformations (flattening into a state
+machine, opaque predicates in the sense of Linn and Debray~\cite{linn}, dead
+code), and ``anti-analysis'' mechanisms that detect or hinder the analyst's
+tools. Schrittwieser and co-authors~\cite{schrittwieser} show that, for
+JavaScript, most of the practical difficulty lies in string encoding and in
+removing lexical footholds, rather than in sophisticated algorithmic
+transformations. Public obfuscators, the most widespread being
+\emph{javascript-obfuscator}~\cite{jsobfuscator}, industrialise these
+families: encoded string array, hexadecimal renaming, bracket notation,
+arithmetic expressions, dead code, and ``self-defending'' options that break
+formatters. The file studied here bears exactly this signature, although its
+tool of origin cannot be identified with certainty as things stand.
+
+An important corollary for what follows: since the decoder ships with the
+code, an effective analysis strategy often consists in \emph{reusing the
+adversary's decoder} rather than reinventing the decoding. That is exactly
+what worked here.
+
+\section{Modelling the encoding scheme}
+
+Before describing the approach, it is useful to formalise the central
+mechanism, since it determines both the protection and its countermeasure.
+
+\subsection{Numerical encoding of fragments}
+
+No sensitive string appears in clear text. The file begins with two small
+decoding functions and an array \texttt{\$1} of 1,798 numerical entries (or
+sub-arrays of numbers). Each number $N$ encodes up to two characters: its low
+16 bits and its high 16 bits correspond to two UTF-16 code units, restored to
+order by reversal. Formally, for an integer $N > 0$:
+\[
+  \mathrm{decode}(N) \;=\; \mathrm{reverse}\Big(
+    \big[\, (N \gg 16k) \mathbin{\&} \texttt{0xFFFF} \;\big|\; k = 0, 1, \dots
+    \text{ while } N \gg 16k > 0 \,\big] \setminus \{0\} \Big),
+\]
+then each code is converted with \texttt{String.fromCharCode}. For example,
+$N = \texttt{0x680069}$ yields the codes \texttt{0x69} (``i'') then
+\texttt{0x68} (``h''), i.e.\ the fragment \texttt{"hi"} after reversal. Long
+strings are split into fragments of at most 10 characters (6.4 on average),
+stored as sub-arrays or recomposed at the point of use by concatenation:
+\texttt{\$1[0x145] + \$1[0x69b]} equals \texttt{"testEventD" + "ispatching"}.
+
+\subsection{Why fragmentation is the core of the protection}
+
+This fragmentation is the most effective part of the scheme, for three
+measurable reasons. First, the table alone occupies about 55,300 characters,
+i.e.\ nearly 30\% of the file: the program's vocabulary is literally a third
+of the delivered code, in numerical form. Second, each fragment is reused on
+average $4{,}472 / 1{,}798 \approx 2.5$ times, which amortises the encoding
+cost. Third, and decisively, even after decoding the table one obtains pieces
+such as \texttt{"Network re"}, \texttt{"manifestVe"} or
+\texttt{"phoneNumbe"}: a text search for \texttt{accessToken} or
+\texttt{cookie} in the table finds nothing, because those words only exist
+after concatenation at the point of use (518 concatenation sequences across
+the file). The fragments must therefore be reinjected into the code
+\emph{and then} the concatenations merged to recover searchable identifiers.
+In other words, the protection does not merely hide strings: it hides the
+\emph{words}, and with them all the usual entry points of an audit (searching
+for API names, fields, domains).
+
+\section{Corpus and analysis protocol}
+
+\subsection{The corpus}
+
+The repository contains six files. Table~\ref{tab:corpus} describes them, and
+Table~\ref{tab:measures} gives the measurements taken on the obfuscated file.
+These figures were obtained by direct textual counting on the published file;
+they can therefore be verified by anyone who clones the repository.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule
+\textbf{File} & \textbf{Role} \\
+\midrule
+\texttt{obfuscated.js} & The analysed program: 186,363 bytes, a single line. \\
+\texttt{extract\_strings.js} & Custom script (33 lines): replays the decoder and produces the string table. \\
+\texttt{rebuild.js} & Custom script (35 lines): reinjects the strings into the code and merges concatenations. \\
+\texttt{deobfuscated.js} & Published excerpt: the formatted decoder and the start of the table, in decimal. \\
+\texttt{strings.json} & Published excerpt of the decoded table (46 entries, truncated). \\
+\texttt{README.md} & Description of the approach and initial conclusions. \\
+\bottomrule
+\end{tabularx}
+\caption{Contents of the \texttt{yacine20005/\allowbreak JavaScript-Deobfuscation} repository.}
+\label{tab:corpus}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Measure} & \textbf{Value} \\
+\midrule
+Size of the obfuscated file & 186,363 bytes, 1 line \\
+String-table entries (\$1) & 1,798 fragments, all distinct \\
+Share of the file occupied by the table & $\approx$ 55,300 characters ($\approx$ 30\%) \\
+\texttt{\$1[...]} references in the code & 4,472 (1,797 distinct indices) \\
+Average reuse of a fragment & $\approx$ 2.5 references \\
+Average fragment length & 6.4 characters (max.\ 10) \\
+Fragment concatenation sequences & 518 \\
+Identifiers of the form \texttt{\_0x...} & 4,014 occurrences, 1,297 distinct \\
+Bracket accesses \texttt{[\$1[...]]} & 2,157 \\
+Occurrences of \texttt{globalThis} & 170 \\
+Hexadecimal literals in the code & 11,930 \\
+Hexadecimal arithmetic expressions & $\approx$ 1,515 \\
+Opaque predicates \texttt{\$1[i] === \$1[i]} / \texttt{!==} & 28 / 30 \\
+Invalid assignments of the form \texttt{f() \^{}= x} & 6 \\
+Functions / arrow functions & 151 / 49 \\
+\bottomrule
+\end{tabular}
+\caption{Measurements on \texttt{obfuscated.js} (textual counting).}
+\label{tab:measures}
+\end{table}
+
+\subsection{Analysis protocol}
+
+The approach followed four steps, in an order imposed by the successive
+failures of standard tools. Figure~\ref{fig:pipeline} gives an overview.
+\begin{enumerate}
+  \item \textbf{Initial restructuring} with \emph{webcrack}~\cite{webcrack},
+        a deobfuscation tool based on the abstract syntax tree (AST): simple
+        constant folding, bundle module splitting, de-minification. Result:
+        structured code that is ``semantically empty'', because all the logic
+        rested on the still-encoded \texttt{\$1} table.
+  \item \textbf{Dynamic string recovery}: extraction of the decoder and the
+        raw data, then controlled execution under Node.js
+        (\texttt{extract\_strings.js}) to produce the index $\rightarrow$
+        fragment mapping.
+  \item \textbf{Neutralisation of the anti-formatter traps} by textual
+        filtering (\texttt{sed}), to make the code acceptable to formatters
+        and linters.
+  \item \textbf{Semantic reconstruction} (\texttt{rebuild.js}): replacement
+        of every \texttt{\$1[index]} by the corresponding fragment, then
+        merging of adjacent string concatenations.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=6mm,
+  every node/.style={align=center, rounded corners=2pt, minimum height=11mm,
+    text width=30mm, font=\small, fill=codebg, draw=rulegray},
+  arr/.style={-{Stealth[length=2.2mm]}, color=slate, thick}]
+  \node (src) {\texttt{obfuscated.js}\\186,363 bytes, 1 line};
+  \node (wc) [right=of src] {\emph{webcrack} (AST)\\structure, no meaning};
+  \node (ext) [right=of wc] {\texttt{extract\_strings.js}\\decoder replay};
+  \node (tab) [below=of ext] {Decoded table\\1,798 fragments};
+  \node (reb) [left=of tab] {\texttt{rebuild.js}\\reinjection + merging};
+  \node (out) [left=of reb] {Readable code\\APIs and fields visible};
+  \draw[arr] (src) -- (wc); \draw[arr] (wc) -- (ext);
+  \draw[arr] (ext) -- (tab); \draw[arr] (tab) -- (reb);
+  \draw[arr] (reb) -- (out);
+\end{tikzpicture}
+\caption{Deobfuscation chain: the general-purpose tool provides structure,
+the custom scripts (68 lines in total) produce most of the semantic value.}
+\label{fig:pipeline}
+\end{figure}
+
+Two methodological precautions are worth noting. First, the analysed program
+was never run in a browser nor installed as an extension: only the isolated
+string decoder was replayed. Second, this replay relies on \texttt{eval}
+applied to the extracted array; that is acceptable for an array of numbers
+inspected beforehand, but would be a fault on unverified content. A hardened
+version would parse the array with a parser rather than \texttt{eval}.
+
+\section{Obfuscation techniques observed}
+
+Table~\ref{tab:taxonomy} maps each observed technique to the taxonomy of
+Collberg et al.~\cite{collberg} and assesses its real role in the protection,
+as it emerges from the analysis. The main finding is an imbalance: a single
+family --- lexical string encoding --- carries the protection; the others are
+cosmetic or anti-tooling.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}lYl@{}}
+\toprule
+\textbf{Technique} & \textbf{Measured manifestation} & \textbf{Real role} \\
+\midrule
+String encoding & \texttt{\$1} table: 1,798 fragments, 4,472 references, 518 concatenations & \textbf{Central} \\
+Renaming & 1,297 distinct \texttt{\_0x...} identifiers & Cosmetic \\
+Bracket notation & 2,157 \texttt{[\$1[...]]} accesses, 170 \texttt{globalThis} & Cosmetic \\
+Arithmetic constants & $\approx$ 1,515 hexadecimal expressions & Cosmetic \\
+Opaque predicates & 58 comparisons of a fragment with itself & Control flow \\
+Syntactic traps & 6 invalid assignments \texttt{f() \^{}= x} & Anti-tooling \\
+Flow compression & 376 ternaries, massive comma operator, 2 \texttt{switch} & Density \\
+\bottomrule
+\end{tabularx}
+\caption{Observed techniques, mapped to Collberg's taxonomy~\cite{collberg},
+and their effective role.}
+\label{tab:taxonomy}
+\end{table}
+
+\subsection{Renaming, bracket notation, constants}
+
+Around the table, the classic transformations accumulate: 1,297 distinct
+identifiers of the form \texttt{\_0x...}, 2,157 bracket accesses of the form
+\texttt{object[\$1[index]]} where dot notation would suffice, 170 passages
+through \texttt{globalThis} to reach browser APIs without naming them, and
+about 1,515 hexadecimal arithmetic expressions of the form
+\texttt{0x1a31 + 0x21d8 + -0x2881 * 0x1} in place of simple constants. Taken
+in isolation, these transformations are cosmetic; combined with the string
+table, they remove all the usual footholds of reading: no names, no strings,
+no recognisable constants. A formatter and constant folding defeat them, but
+they only produce meaning if the vocabulary has been recovered elsewhere.
+
+\subsection{Opaque predicates and syntactic traps}
+
+The code contains 58 comparisons of a fragment with itself
+(\texttt{\$1[i] === \$1[i]} or \texttt{!==}), whose outcome is known in
+advance: these are opaque predicates in the sense of Linn and
+Debray~\cite{linn}, steering control flow towards the real branch while
+giving the illusion of a test, the dead branch potentially holding decoy code.
+More aggressive still are 6 syntactically invalid assignments of the form
+\texttt{oqQoY() \^{}= sCzbF;}: assigning a value to the result of a function
+call makes no sense in JavaScript, and these expressions make formatters and
+some parsers fail. This is the most concrete ``self-defending'' mechanism in
+the file: it does not protect the secret, it breaks the analyst's tools. The
+countermeasure is trivial once the trap is identified --- commenting these
+expressions out by textual filtering --- but one first had to understand why
+the tools were failing.
+
+Conversely, full control-flow flattening, often cited in commercial
+obfuscators, is not the dominant feature here: only 2 \texttt{switch}
+statements, but massive use of the comma operator and 376 ternaries, which
+compress the logic into dense expressions. The protection is therefore less
+``algorithmic'' than ``lexical'': it hides the words, not so much the structure.
+
+\section{Implementing the deobfuscation}
+
+\subsection{The decoder shipped with the code}
+
+Listing~\ref{lst:decoder} shows the two decoding functions, formatted. They
+are short and dependency-free, which is precisely what makes the
+countermeasure possible: the decoder is a complete, self-contained program,
+shipped with the data it decodes.
+
+\begin{lstlisting}[caption={The decoder shipped with the code (formatted).},label={lst:decoder}]
+function a7_0x73a(num) {
+  let dec = []; let cur = num;
+  do {
+    let ch = cur & 65535;
+    if (ch > 0) dec.push(ch);
+    cur >>= 16;
+  } while (cur > 0);
+  return dec.reverse();
+}
+function a7_0x9a3(obj) {
+  for (const key in obj) {
+    const numbers = obj[key]; let r = [];
+    if (typeof numbers === "number") r = a7_0x73a(numbers);
+    else for (let i = 0; i < numbers.length; i++)
+      r.push(...a7_0x73a(numbers[i]));
+    obj[key] = String.fromCharCode(...r);
+  }
+  return obj;
+}
+var $1 = a7_0x9a3([0x680069, 0x6b0075,
+  [0x4f006e, 0x6c0079, 0x460061, 0x6e0073], /* ... 1795 entries ... */ ]);
+\end{lstlisting}
+
+\subsection{String extraction}
+
+The \texttt{extract\_strings.js} script (33 lines) reproduces the two decoding
+functions, reads the source file, extracts the array passed to
+\texttt{a7\_0x9a3} by regular expression, evaluates it, decodes it, and writes
+the mapping to \texttt{strings.json}. The guiding idea is the one stated in
+Section~1: the decoder ships with the code, so it suffices to replay it
+outside the program, on the data alone. The result is the complete table of
+1,798 fragments --- the README announces ``more than 1,700 strings'', which
+the count confirms (1,798 entries, all distinct).
+
+\subsection{Reconstruction}
+
+The \texttt{rebuild.js} script (35 lines) recursively walks a folder of
+decoded files, replaces every \texttt{\$1[index]} (decimal or hexadecimal) by
+the corresponding fragment in quotes via regular expression, then merges
+adjacent concatenations by removing \texttt{" + "} sequences. The effect on
+API calls is striking, as Listings~\ref{lst:before} and~\ref{lst:after},
+taken from the end of the file, show.
+
+\begin{lstlisting}[caption={Before reconstruction (real excerpt).},label={lst:before}]
+globalThis[$1[0x6a9]][$1[0x282]][$1[0x690]][$1[0x576]](
+  { [$1[0x145] + $1[0x69b]]: globalThis[$1[0x641]][$1[0x5b]]() },
+  () => { /* ... */ });
+\end{lstlisting}
+
+\begin{lstlisting}[caption={After fragment reinjection and merging.},label={lst:after}]
+chrome.storage.local.set(
+  { testEventDispatching: Math.random() },
+  () => { /* ... */ });
+\end{lstlisting}
+
+One moves from an opaque expression to a perfectly identifiable extension API
+call~\cite{chromestorage}. This moment --- when \texttt{chrome.storage.local}
+appears --- is what validates the approach: the program becomes discussable,
+searchable, auditable again.
+
+The state of the published scripts must, however, be described honestly. They
+are one-off tools, not a clean pipeline: \texttt{extract\_strings.js} reads
+\texttt{deobfuscated.js} rather than the original file, \texttt{rebuild.js}
+expects a \texttt{./decoded} folder absent from the repository, the
+replacement is purely textual (no AST analysis, contrary to what the README
+suggests), concatenation merging is a naive substitution, and the announced
+conversion to dot notation is not implemented. Likewise, the published
+artefacts are excerpts: \texttt{deobfuscated.js} stops after some sixty
+entries on a syntactically incomplete \texttt{["etc", "etc"...]}, and
+\texttt{strings.json} contains only 46 entries truncated by a
+\texttt{"..."}. The analysis work did take place, but the repository does not
+preserve a fully replayable trace of it. For a portfolio, this is the main
+point to fix (see Section~7).
+
+\section{Results and observations}
+
+Once the fragments are reinjected and merged, the program's vocabulary becomes
+readable. Table~\ref{tab:evidence} explicitly distinguishes three levels of
+claim, from verifiable fact to undemonstrated interpretation. This grading is
+the project's main methodological result.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}lY@{}}
+\toprule
+\textbf{Level} & \textbf{Claims} \\
+\midrule
+\textbf{Verifiable} in the artefacts &
+Identity fields (\texttt{email}, \texttt{phoneNumbe[r]},
+\texttt{birth\_date}, \texttt{gender}, \texttt{username}, \texttt{userId},
+\texttt{accountID}); an \texttt{accessToken} field reconstructed by
+concatenation inside a session structure; references to several social
+platforms and their domains; a complete WebCrypto path
+\texttt{crypto.subtle.importKey} then \texttt{decrypt} with
+AES-GCM~\cite{mdn}. \\
+\addlinespace
+\textbf{Suggested}, plausible &
+The program handles personal data, an access token, and authenticated
+symmetric encryption: enough elements to justify a thorough audit before any
+installation. \\
+\addlinespace
+\textbf{Not demonstrated} as things stand &
+Personal-data collection, session theft, and encrypted exfiltration to a
+command-and-control server (the initial README's conclusions): the complete
+readable file is not in the repository, the direction of the data flow cannot
+be established from fragments, and the identified AES-GCM path is a
+\emph{decryption}, suggesting at least a reception of encrypted data rather
+than a sending. \\
+\bottomrule
+\end{tabularx}
+\caption{Grading of claims: what the artefacts demonstrate, what they
+suggest, what they do not demonstrate.}
+\label{tab:evidence}
+\end{table}
+
+Claiming malicious behaviour would require following, in the reconstructed
+code, the complete path of the data from capture to network destination. That
+work remains to be done, and presenting it as done would be dishonest. No
+endpoint or sensitive identifier extracted from the code is published in this
+report, incidentally.
+
+\keyresult{RESULT}{Deobfuscation produces \emph{readability}, not
+automatically \emph{proof}. The recovered vocabulary is enough to justify an
+audit; it is not enough to conclude session theft.}
+
+\section{Critical analysis, limits and reproducibility}
+
+\subsection{What I learned}
+
+\textbf{The protection rests on one idea, not on their number.} Renaming,
+brackets, hexadecimal arithmetic and opaque predicates look impressive, but
+they do not withstand a formatter and constant folding. The only
+transformation that genuinely blocked the analysis is fragmented string
+encoding, because it removes the program's vocabulary. Symmetrically, a single
+idea unblocked the analysis: replaying the shipped decoder.
+
+\textbf{General-purpose tools quickly reach their limit.} \emph{webcrack}
+provided clean structure in seconds, then stopped exactly where the real,
+file-specific problem began. The 68 lines of custom scripts that followed
+produced most of the value. In reverse engineering, being able to write a
+small targeted tool quickly is often worth more than mastering a large generic
+one.
+
+\textbf{The traps target the tooling, not the analyst.} The invalid
+assignments hide nothing; they make Prettier and parsers fail, and discourage.
+Identifying them required reading the error message as information rather than
+as failure: where the tool breaks is exactly where the author wanted to
+protect the code from tools.
+
+\textbf{Reading is not proving.} Finally, this project taught me audit
+caution: worrying field names are clues, not verdicts. The boundary between
+``this code handles tokens and personal data'' --- demonstrated --- and
+``this code steals sessions'' --- not demonstrated as things stand --- must
+remain explicit, especially when publishing.
+
+\subsection{Limits}
+
+The limits are of three kinds. \emph{Artefacts}: truncated excerpts, a
+pipeline that is not replayable end to end, fragile textual replacement.
+\emph{Method}: purely static analysis, without instrumented execution or
+network observation, which alone could settle the direction of data flows; no
+semantic renaming of the 1,297 \texttt{\_0x...} identifiers, which remain the
+main obstacle to a complete reading. \emph{Scope}: a single file, a single
+obfuscation family, no generalisation test.
+
+\subsection{Reproducibility: state and fixes}
+
+Table~\ref{tab:repro} summarises the repository's reproducibility state and
+the fixes that would turn this exploratory study into an audit a third party
+can replay.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}YlY@{}}
+\toprule
+\textbf{Element} & \textbf{State} & \textbf{Fix} \\
+\midrule
+Complete decoded table & Excerpt (46 entries) & Publish all 1,798 fragments \\
+Reconstructed file & Absent / truncated & Publish, or regenerate by script \\
+End-to-end pipeline & \texttt{./decoded} folder absent & One script from \texttt{obfuscated.js} \\
+Array decoding & \texttt{eval} & AST parser (Babel) \\
+Reference replacement & Textual regex & AST transformation \\
+Dot notation & Announced, not implemented & Implement or withdraw the claim \\
+\bottomrule
+\end{tabularx}
+\caption{Repository reproducibility: observed state and fixes.}
+\label{tab:repro}
+\end{table}
+
+Natural next steps would be: rebuilding the complete readable file with a real
+AST pipeline rather than regex; applying usage-context-assisted renaming;
+running the extension in an isolated, instrumented environment to observe its
+requests; and comparing this encoding scheme with those of public
+obfuscators~\cite{jsobfuscator} to identify the tool of origin. Each of these
+would turn this exploratory study into a complete audit.
+
+\section{Conclusion}
+
+This project consisted
+in making readable a 186,363-byte program designed not to be. The method ---
+AST restructuring, string-decoder replay, syntactic-trap neutralisation,
+fragment reinjection and merging --- worked where it had to: the program's
+APIs, data fields and cryptographic mechanisms became visible and discussable
+again. It also showed its limits: without a complete reconstructed file or
+dynamic observation, conclusions about the extension's real behaviour remain
+supported hypotheses, not facts. It is precisely this boundary, between what
+the technique reveals and what it does not prove, that this report set out to
+document.
+
+\medskip
+\noindent\textbf{Repository:} \url{https://github.com/yacine20005/JavaScript-Deobfuscation}
+
+\appendix
+\section{Reproduction walkthrough}
+
+\begin{enumerate}
+  \item Clone the repository and verify the measurements in
+        Table~\ref{tab:measures} by textual counting on \texttt{obfuscated.js}.
+  \item Run the file through \emph{webcrack}: observe clean structure but a
+        vocabulary still encoded in \texttt{\$1}.
+  \item Isolate the two decoding functions and the array; replay them under
+        Node.js to obtain the 1,798 fragments.
+  \item Comment out the 6 invalid assignments to make the code acceptable to
+        a formatter.
+  \item Reinject the fragments, merge the concatenations, then search for the
+        identifiers that have become readable again
+        (\texttt{chrome.storage}, \texttt{accessToken}, \texttt{AES-GCM}).
+  \item Conclude by grading each claim according to
+        Table~\ref{tab:evidence}, without going beyond what the artefacts
+        demonstrate.
+\end{enumerate}
+
+\begin{thebibliography}{9}
+\bibitem{collberg} C. Collberg, C. Thomborson, D. Low, ``A Taxonomy of
+  Obfuscating Transformations'', technical report, University of Auckland, 1997.
+\bibitem{linn} C. Linn, S. Debray, ``Obfuscation of Executable Code to Improve
+  Resistance to Static Disassembly'', \emph{Proceedings of ACM CCS}, 2003.
+\bibitem{schrittwieser} S. Schrittwieser, S. Katzenbeisser, J. Kinder,
+  G. Merzdovnik, E. Weippl, ``Protecting Code Against Static and Dynamic
+  Analysis'', \emph{Information Security Technical Report}, 2016.
+\bibitem{jsobfuscator} \emph{javascript-obfuscator} — public JavaScript
+  obfuscator (string array, hexadecimal renaming, self-defending).
+  \url{https://github.com/javascript-obfuscator/javascript-obfuscator}
+\bibitem{webcrack} \emph{webcrack} — AST-based JavaScript deobfuscation tool.
+  \url{https://github.com/j4k0xb/webcrack}
+\bibitem{mdn} MDN Web Docs, ``Web Crypto API'' and \texttt{SubtleCrypto}:
+  \texttt{importKey}, \texttt{decrypt}, AES-GCM.
+\bibitem{chromestorage} Chrome Extensions documentation, \texttt{chrome.storage} API.
+\end{thebibliography}
+\end{document}
