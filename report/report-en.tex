@@ -3,7 +3,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage[english]{babel}
-\usepackage[margin=2.1cm,headheight=14pt]{geometry}
+\usepackage[left=2.8cm,right=2.1cm,top=2.3cm,bottom=2.4cm,headheight=14pt]{geometry}
 \usepackage{microtype}
 \usepackage{booktabs}
 \usepackage{tabularx}
@@ -16,15 +16,17 @@
 \usepackage{float}
 \usepackage{fancyhdr}
 \usepackage{titlesec}
+\usepackage{titletoc}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
 \usepackage[hidelinks]{hyperref}
-\definecolor{navy}{HTML}{0F172A}
-\definecolor{accent}{HTML}{0284C7}
-\definecolor{tealok}{HTML}{0F766E}
-\definecolor{slate}{HTML}{475569}
-\definecolor{codebg}{HTML}{F8FAFC}
-\definecolor{rulegray}{HTML}{CBD5E1}
+\definecolor{navy}{HTML}{202B26}
+\definecolor{accent}{HTML}{B65B3F}
+\definecolor{tealok}{HTML}{557363}
+\definecolor{slate}{HTML}{6B756F}
+\definecolor{codebg}{HTML}{F2F4F0}
+\definecolor{rulegray}{HTML}{D9DED8}
+\definecolor{covermuted}{HTML}{65716A}
 \hypersetup{colorlinks=true,linkcolor=navy,urlcolor=accent,citecolor=navy,
   pdftitle={JavaScript Deobfuscation — a reverse-engineering case study},
   pdfauthor={Yacine Hamadouche}}
@@ -34,67 +36,62 @@
 \renewcommand{\arraystretch}{1.13}
 \setlist[itemize]{leftmargin=1.35em,itemsep=2pt,topsep=3pt}
 \setlist[enumerate]{leftmargin=1.55em,itemsep=2pt,topsep=3pt}
-\titleformat{\section}{\large\bfseries\color{navy}}{\thesection}{0.65em}{}
-\titleformat{\subsection}{\normalsize\bfseries\color{navy}}{\thesubsection}{0.65em}{}
-\titlespacing*{\section}{0pt}{15pt}{5pt}
+\titleformat{\section}{\large\bfseries\color{navy}}{\llap{\color{accent}\makebox[1.45cm][l]{\fontsize{25}{25}\selectfont\bfseries\thesection}}}{0pt}{}[\vspace{3pt}\color{rulegray}\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{navy}}{\textcolor{tealok}{\thesubsection}}{0.65em}{}
+\titlespacing*{\section}{0pt}{23pt}{8pt}
 \titlespacing*{\subsection}{0pt}{10pt}{3pt}
-\captionsetup{font=small,labelfont=bf}
+\titlecontents{section}[0pt]{\addvspace{0.65em}\bfseries\color{navy}}{\color{accent}\contentslabel{2em}}{}{\titlerule*[0.5pc]{.}\contentspage}
+\titlecontents{subsection}[1.5em]{\small\color{slate}}{\contentslabel{2.8em}}{}{\titlerule*[0.5pc]{.}\contentspage}
+\captionsetup{font=small,labelfont={bf,color=tealok},justification=raggedright}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small\textcolor{slate}{Portfolio — JavaScript reverse engineering}}
-\fancyhead[R]{\small\textcolor{slate}{\texttt{JavaScript-Deobfuscation}}}
-\fancyfoot[L]{\small\textcolor{slate}{Yacine Hamadouche}}
-\fancyfoot[R]{\small\textcolor{slate}{\thepage}}
-\renewcommand{\headrulewidth}{0.4pt}
+\fancyfoot[L]{\small\textcolor{slate}{Yacine Hamadouche \enspace / \enspace December 2025}}
+\fancyfoot[R]{\small\textcolor{tealok}{\thepage}}
+\renewcommand{\headrulewidth}{0.35pt}
 \renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \footrulewidth\hfill}}
 \lstdefinelanguage{JS}{
   morekeywords={function,var,let,const,return,for,if,else,do,while,typeof,new,await,async,true,false,null,of,in},
   sensitive=true, morecomment=[l]{//}, morecomment=[s]{/*}{*/},
   morestring=[b]", morestring=[b]'}
 \lstset{language=JS, basicstyle=\ttfamily\small\color{navy},
   keywordstyle=\bfseries\color{accent}, commentstyle=\itshape\color{slate},
-  stringstyle=\color{tealok}, backgroundcolor=\color{codebg}, frame=single,
-  rulecolor=\color{rulegray}, breaklines=true, breakatwhitespace=false,
+  stringstyle=\color{tealok}, backgroundcolor=\color{codebg},
+  rulecolor=\color{tealok}, framesep=8pt, numbers=left,
+  numberstyle=\tiny\color{slate}, numbersep=8pt, xleftmargin=1.4em,
+  frame=leftline, breaklines=true, breakatwhitespace=false,
   columns=fullflexible, keepspaces=true, showstringspaces=false,
   aboveskip=8pt, belowskip=8pt}
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
-\newcommand{\keyresult}[2]{\par\medskip\noindent\textbf{#1.}\enspace #2\par\medskip}
+\newcommand{\keyresult}[2]{\par\medskip\noindent\textcolor{accent}{\rule{\linewidth}{1pt}}\par\smallskip{\small\bfseries\texttt{#1}}\par\smallskip #2\par\smallskip\noindent\textcolor{rulegray}{\rule{\linewidth}{0.4pt}}\par\medskip}
 \begin{document}
+\color{navy}
 \begin{titlepage}
   \thispagestyle{empty}
-  \begin{flushleft}
-    \textbf{\Large Yacine Hamadouche} \\
-    \textcolor{slate}{Master 1 in Cybersecurity and Data Science — Université Paris 8}
-  \end{flushleft}
-  \vspace{2.2cm}
-  \noindent\textcolor{accent}{\rule{\linewidth}{2pt}}
-  \vspace{0.8cm}
-  \begin{flushleft}
-    {\small\bfseries\textcolor{accent}{CASE STUDY — REVERSE ENGINEERING AND APPLICATION SECURITY}}\\[0.4cm]
-    {\Huge\bfseries\textcolor{navy}{JavaScript Deobfuscation}}\\[0.5cm]
-    {\Large\textcolor{slate}{Reverse engineering an obfuscated browser extension: fragmented string encoding, anti-analysis traps, and the limits of proof}}
-  \end{flushleft}
-  \vspace{0.6cm}
-  \noindent\textcolor{rulegray}{\rule{\linewidth}{0.8pt}}
-  \vspace{1.2cm}
-  \noindent\begin{tabularx}{\linewidth}{@{}lY@{}}
-    \textbf{Author:} & Yacine HAMADOUCHE \\
-    \textbf{Object of study:} & Main file of a browser extension, 186,363 bytes on a single line \\
-    \textbf{Method:} & Tool-assisted static analysis (\emph{webcrack}, AST), decoder replay under Node.js, textual reconstruction \\
-    \textbf{Repository:} & \url{https://github.com/yacine20005/JavaScript-Deobfuscation} \\
-    \textbf{Project carried out:} & December 2025 \\
+  \vspace*{0.4cm}
+  \noindent\texttt{\small ANALYSIS NOTES \hfill APPSEC / 01 / DEC 25}
+  \par\vspace{1.8cm}
+  \noindent\textcolor{accent}{\rule{4pt}{2.6cm}}\hspace{0.7cm}%
+  \begin{minipage}[c]{0.88\linewidth}
+    {\small\bfseries\textcolor{tealok}{REVERSE ENGINEERING \enspace / \enspace CASE STUDY}}\\[0.45cm]
+    {\fontsize{37}{41}\selectfont\bfseries JavaScript\\Deobfuscation}\\[0.5cm]
+    {\large\color{covermuted}Reverse engineering an obfuscated browser extension: fragmented string encoding, anti-analysis traps, and the limits of proof}
+  \end{minipage}
+  \par\vspace{1.1cm}
+  \noindent\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.3cm}X@{}}
+    Author & Yacine Hamadouche \\
+    Degree & Master 1, Cybersecurity and Data Science, Université Paris 8 \\
+    Method & webcrack (AST), Node.js decoder replay, textual reconstruction \\
+    Repository & \url{https://github.com/yacine20005/JavaScript-Deobfuscation}
   \end{tabularx}
   \vfill
-  \noindent\fcolorbox{rulegray}{codebg}{%
-    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
-      \vspace{6pt}
-      \small\textbf{Abstract.} This report documents the analysis of a heavily obfuscated JavaScript codebase: the main file of a browser extension, \textbf{186,363 bytes on a single line}. The goal was not to build a general-purpose deobfuscator, but to understand, through a reproducible approach, how a program can be made unreadable while remaining executable, and how far tool-assisted static analysis can recover its meaning. The protection relied mainly on a table of \textbf{1,798 numerically encoded string fragments}, referenced \textbf{4,472 times}, on systematic identifier renaming (1,297 distinct \texttt{\_0x...} identifiers), on bracket notation, on arithmetic obfuscation of constants, and on syntactic traps designed to break formatters. The method combines restructuring with \emph{webcrack}, extraction of the string decoder into a custom Node.js script, neutralisation of the traps by textual filtering, then string reinjection and concatenation merging. The result makes previously invisible API calls and data structures readable, and reveals serious clues --- identity fields, an access token, AES-GCM decryption via WebCrypto --- without, however, being sufficient, given the published artefacts, to prove fully malicious behaviour. The report embraces this limit and makes it a central lesson: in reverse engineering, distinguishing what is demonstrated from what is merely suggested is part of the job.
-
-      \textbf{Keywords:} JavaScript, obfuscation, deobfuscation, reverse engineering, static analysis, browser extension, application security, WebCrypto.
-      \vspace{6pt}
-    \end{minipage}%
-  }
+  \noindent\textcolor{accent}{\rule{\linewidth}{1pt}}\par\vspace{0.35cm}
+  {\small\bfseries\texttt{EXECUTIVE SUMMARY}}\par\smallskip
+  \small This report documents the analysis of a heavily obfuscated JavaScript codebase: the main file of a browser extension, \textbf{186,363 bytes on a single line}. The goal was not to build a general-purpose deobfuscator, but to understand, through a reproducible approach, how a program can be made unreadable while remaining executable, and how far tool-assisted static analysis can recover its meaning. The protection relied mainly on a table of \textbf{1,798 numerically encoded string fragments}, referenced \textbf{4,472 times}, on systematic identifier renaming (1,297 distinct \texttt{\_0x...} identifiers), on bracket notation, on arithmetic obfuscation of constants, and on syntactic traps designed to break formatters. The method combines restructuring with \emph{webcrack}, extraction of the string decoder into a custom Node.js script, neutralisation of the traps by textual filtering, then string reinjection and concatenation merging. The result makes previously invisible API calls and data structures readable, and reveals serious clues --- identity fields, an access token, AES-GCM decryption via WebCrypto --- without, however, being sufficient, given the published artefacts, to prove fully malicious behaviour. The report embraces this limit and makes it a central lesson: in reverse engineering, distinguishing what is demonstrated from what is merely suggested is part of the job.
+  \par\smallskip\textbf{Keywords:} JavaScript, obfuscation, deobfuscation, reverse engineering, static analysis, browser extension, application security, WebCrypto.
 \end{titlepage}
+\renewcommand{\contentsname}{Reading map}
 \tableofcontents
 \newpage
 
@@ -219,12 +216,12 @@ they can therefore be verified by anyone who clones the repository.
 
 \begin{table}[htbp]
 \centering\small
-\begin{tabularx}{\textwidth}{@{}lY@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.5cm}Y@{}}
 \toprule
 \textbf{File} & \textbf{Role} \\
 \midrule
 \texttt{obfuscated.js} & The analysed program: 186,363 bytes, a single line. \\
-\texttt{extract\_strings.js} & Custom script (33 lines): replays the decoder and produces the string table. \\
+\texttt{extract\_\allowbreak strings.js} & Custom script (33 lines): replays the decoder and produces the string table. \\
 \texttt{rebuild.js} & Custom script (35 lines): reinjects the strings into the code and merges concatenations. \\
 \texttt{deobfuscated.js} & Published excerpt: the formatted decoder and the start of the table, in decimal. \\
 \texttt{strings.json} & Published excerpt of the decoded table (46 entries, truncated). \\
@@ -286,13 +283,14 @@ failures of standard tools. Figure~\ref{fig:pipeline} gives an overview.
 
 \begin{figure}[htbp]
 \centering
+\resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[node distance=6mm,
   every node/.style={align=center, rounded corners=2pt, minimum height=11mm,
     text width=30mm, font=\small, fill=codebg, draw=rulegray},
   arr/.style={-{Stealth[length=2.2mm]}, color=slate, thick}]
   \node (src) {\texttt{obfuscated.js}\\186,363 bytes, 1 line};
   \node (wc) [right=of src] {\emph{webcrack} (AST)\\structure, no meaning};
-  \node (ext) [right=of wc] {\texttt{extract\_strings.js}\\decoder replay};
+  \node (ext) [right=of wc] {\texttt{extract\_\allowbreak strings.js}\\decoder replay};
   \node (tab) [below=of ext] {Decoded table\\1,798 fragments};
   \node (reb) [left=of tab] {\texttt{rebuild.js}\\reinjection + merging};
   \node (out) [left=of reb] {Readable code\\APIs and fields visible};
@@ -300,6 +298,7 @@ failures of standard tools. Figure~\ref{fig:pipeline} gives an overview.
   \draw[arr] (ext) -- (tab); \draw[arr] (tab) -- (reb);
   \draw[arr] (reb) -- (out);
 \end{tikzpicture}
+}
 \caption{Deobfuscation chain: the general-purpose tool provides structure,
 the custom scripts (68 lines in total) produce most of the semantic value.}
 \label{fig:pipeline}
@@ -625,10 +624,10 @@ document.
 \bibitem{schrittwieser} S. Schrittwieser, S. Katzenbeisser, J. Kinder,
   G. Merzdovnik, E. Weippl, ``Protecting Code Against Static and Dynamic
   Analysis'', \emph{Information Security Technical Report}, 2016.
-\bibitem{jsobfuscator} \emph{javascript-obfuscator} — public JavaScript
+\bibitem{jsobfuscator} \emph{javascript-obfuscator} --- public JavaScript
   obfuscator (string array, hexadecimal renaming, self-defending).
   \url{https://github.com/javascript-obfuscator/javascript-obfuscator}
-\bibitem{webcrack} \emph{webcrack} — AST-based JavaScript deobfuscation tool.
+\bibitem{webcrack} \emph{webcrack} --- AST-based JavaScript deobfuscation tool.
   \url{https://github.com/j4k0xb/webcrack}
 \bibitem{mdn} MDN Web Docs, ``Web Crypto API'' and \texttt{SubtleCrypto}:
   \texttt{importKey}, \texttt{decrypt}, AES-GCM.

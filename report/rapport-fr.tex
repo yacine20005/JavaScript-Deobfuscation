@@ -3,7 +3,7 @@
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
 \usepackage[french]{babel}
-\usepackage[margin=2.1cm,headheight=14pt]{geometry}
+\usepackage[left=2.8cm,right=2.1cm,top=2.3cm,bottom=2.4cm,headheight=14pt]{geometry}
 \usepackage{microtype}
 \usepackage{booktabs}
 \usepackage{tabularx}
@@ -16,16 +16,18 @@
 \usepackage{float}
 \usepackage{fancyhdr}
 \usepackage{titlesec}
+\usepackage{titletoc}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
 \usepackage[hidelinks]{hyperref}
 
-\definecolor{navy}{HTML}{0F172A}
-\definecolor{accent}{HTML}{0284C7}
-\definecolor{tealok}{HTML}{0F766E}
-\definecolor{slate}{HTML}{475569}
-\definecolor{codebg}{HTML}{F8FAFC}
-\definecolor{rulegray}{HTML}{CBD5E1}
+\definecolor{navy}{HTML}{202B26}
+\definecolor{accent}{HTML}{B65B3F}
+\definecolor{tealok}{HTML}{557363}
+\definecolor{slate}{HTML}{6B756F}
+\definecolor{codebg}{HTML}{F2F4F0}
+\definecolor{rulegray}{HTML}{D9DED8}
+\definecolor{covermuted}{HTML}{65716A}
 \hypersetup{colorlinks=true,linkcolor=navy,urlcolor=accent,citecolor=navy,
   pdftitle={Désobfuscation JavaScript — étude de cas de rétro-ingénierie},
   pdfauthor={Yacine Hamadouche}}
@@ -35,19 +37,21 @@
 \renewcommand{\arraystretch}{1.13}
 \setlist[itemize]{leftmargin=1.35em,itemsep=2pt,topsep=3pt}
 \setlist[enumerate]{leftmargin=1.55em,itemsep=2pt,topsep=3pt}
-\titleformat{\section}{\large\bfseries\color{navy}}{\thesection}{0.65em}{}
-\titleformat{\subsection}{\normalsize\bfseries\color{navy}}{\thesubsection}{0.65em}{}
-\titlespacing*{\section}{0pt}{15pt}{5pt}
+\titleformat{\section}{\large\bfseries\color{navy}}{\llap{\color{accent}\makebox[1.45cm][l]{\fontsize{25}{25}\selectfont\bfseries\thesection}}}{0pt}{}[\vspace{3pt}\color{rulegray}\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{navy}}{\textcolor{tealok}{\thesubsection}}{0.65em}{}
+\titlespacing*{\section}{0pt}{23pt}{8pt}
 \titlespacing*{\subsection}{0pt}{10pt}{3pt}
-\captionsetup{font=small,labelfont=bf}
+\titlecontents{section}[0pt]{\addvspace{0.65em}\bfseries\color{navy}}{\color{accent}\contentslabel{2em}}{}{\titlerule*[0.5pc]{.}\contentspage}
+\titlecontents{subsection}[1.5em]{\small\color{slate}}{\contentslabel{2.8em}}{}{\titlerule*[0.5pc]{.}\contentspage}
+\captionsetup{font=small,labelfont={bf,color=tealok},justification=raggedright}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small\textcolor{slate}{Portfolio — Rétro-ingénierie JavaScript}}
-\fancyhead[R]{\small\textcolor{slate}{\texttt{JavaScript-Deobfuscation}}}
-\fancyfoot[L]{\small\textcolor{slate}{Yacine Hamadouche}}
-\fancyfoot[R]{\small\textcolor{slate}{\thepage}}
-\renewcommand{\headrulewidth}{0.4pt}
+\fancyfoot[L]{\small\textcolor{slate}{Yacine Hamadouche \enspace / \enspace Décembre 2025}}
+\fancyfoot[R]{\small\textcolor{tealok}{\thepage}}
+\renewcommand{\headrulewidth}{0.35pt}
 \renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \footrulewidth\hfill}}
 
 \lstdefinelanguage{JS}{
   morekeywords={function,var,let,const,return,for,if,else,do,while,typeof,new,await,async,true,false,null,of,in},
@@ -64,8 +68,13 @@
   commentstyle=\itshape\color{slate},
   stringstyle=\color{tealok},
   backgroundcolor=\color{codebg},
-  frame=single,
-  rulecolor=\color{rulegray},
+  frame=leftline,
+  rulecolor=\color{tealok},
+  framesep=8pt,
+  numbers=left,
+  numberstyle=\tiny\color{slate},
+  numbersep=8pt,
+  xleftmargin=1.4em,
   breaklines=true,
   breakatwhitespace=false,
   columns=fullflexible,
@@ -75,51 +84,40 @@
   belowskip=8pt
 }
 \newcolumntype{Y}{>{\raggedright\arraybackslash}X}
-\newcommand{\keyresult}[2]{\par\medskip\noindent\textbf{#1.}\enspace #2\par\medskip}
+\newcommand{\keyresult}[2]{\par\medskip\noindent\textcolor{accent}{\rule{\linewidth}{1pt}}\par\smallskip{\small\bfseries\texttt{#1}}\par\smallskip #2\par\smallskip\noindent\textcolor{rulegray}{\rule{\linewidth}{0.4pt}}\par\medskip}
 
 \begin{document}
 
 % ============================================================================
 % PAGE DE GARDE
 % ============================================================================
+\color{navy}
 \begin{titlepage}
   \thispagestyle{empty}
-  \begin{flushleft}
-    \textbf{\Large Yacine Hamadouche} \\
-    \textcolor{slate}{Master 1 Cybersécurité et science des données — Université Paris 8}
-  \end{flushleft}
-  \vspace{2.2cm}
-  \noindent\textcolor{accent}{\rule{\linewidth}{2pt}}
-  \vspace{0.8cm}
-  \begin{flushleft}
-    {\small\bfseries\textcolor{accent}{ÉTUDE DE CAS — RÉTRO-INGÉNIERIE ET SÉCURITÉ APPLICATIVE}}\\[0.4cm]
-    {\Huge\bfseries\textcolor{navy}{Désobfuscation JavaScript}}\\[0.5cm]
-    {\Large\textcolor{slate}{Rétro-ingénierie d'une extension de navigateur obfusquée : encodage fragmenté des chaînes, pièges anti-analyse et limites de la preuve}}
-  \end{flushleft}
-  \vspace{0.6cm}
-  \noindent\textcolor{rulegray}{\rule{\linewidth}{0.8pt}}
-  \vspace{1.2cm}
-
-  \noindent\begin{tabularx}{\linewidth}{@{}lY@{}}
-    \textbf{Auteur :} & Yacine HAMADOUCHE \\
-    \textbf{Objet d'étude :} & Fichier principal d'une extension de navigateur, 186\,363 octets sur une seule ligne \\
-    \textbf{Méthode :} & Analyse statique outillée (\emph{webcrack}, AST), rejouage du décodeur sous Node.js, reconstruction textuelle \\
-    \textbf{Dépôt :} & \url{https://github.com/yacine20005/JavaScript-Deobfuscation} \\
-    \textbf{Projet réalisé :} & Décembre 2025 \\
+  \vspace*{0.4cm}
+  \noindent\texttt{\small CARNET D'ANALYSE \hfill SÉCURITÉ APPLICATIVE \enspace / \enspace 01 \enspace / \enspace DÉC. 2025}
+  \par\vspace{1.8cm}
+  \noindent\textcolor{accent}{\rule{4pt}{2.6cm}}\hspace{0.7cm}%
+  \begin{minipage}[c]{0.88\linewidth}
+    {\small\bfseries\textcolor{tealok}{RÉTRO-INGÉNIERIE \enspace / \enspace ÉTUDE DE CAS}}\\[0.45cm]
+    {\fontsize{37}{41}\selectfont\bfseries Désobfuscation\\JavaScript}\\[0.5cm]
+    {\large\color{covermuted}Rétro-ingénierie d'une extension de navigateur obfusquée : encodage fragmenté des chaînes, pièges anti-analyse et limites de la preuve}
+  \end{minipage}
+  \par\vspace{1.1cm}
+  \noindent\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.3cm}X@{}}
+    Auteur & Yacine Hamadouche \\
+    Formation & Master 1 Cybersécurité et science des données, Université Paris 8 \\
+    Méthode & webcrack (AST), rejeu sous Node.js, reconstruction textuelle \\
+    Dépôt & \url{https://github.com/yacine20005/JavaScript-Deobfuscation}
   \end{tabularx}
-
   \vfill
-  \noindent\fcolorbox{rulegray}{codebg}{%
-    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
-      \vspace{6pt}
-      \small\textbf{Résumé.} Ce rapport documente l'analyse d'un code JavaScript fortement obfusqué : le fichier principal d'une extension de navigateur, long de \textbf{186\,363 octets sur une seule ligne}. L'objectif n'était pas de produire un désobfuscateur général, mais de comprendre, par une démarche reproductible, comment un programme peut être rendu illisible tout en restant exécutable, et jusqu'où une analyse statique outillée permet de retrouver son sens. La protection reposait principalement sur une table de \textbf{1\,798 fragments de chaînes encodés numériquement}, référencés \textbf{4\,472 fois}, sur le renommage systématique des identifiants (1\,297 identifiants \texttt{\_0x...} distincts), sur la notation par crochets, sur l'obfuscation arithmétique des constantes et sur des pièges syntaxiques destinés à casser les formateurs. La méthode combine une restructuration par \emph{webcrack}, l'extraction du décodeur de chaînes dans un script Node.js maison, la neutralisation des pièges par filtrage textuel, puis la réinjection des chaînes et la fusion des concaténations. Le résultat rend lisibles des appels d'API et des structures de données auparavant invisibles, et révèle des indices sérieux --- champs d'identité, jeton d'accès, déchiffrement AES-GCM via WebCrypto --- sans pour autant suffire, en l'état des artefacts publiés, à prouver un comportement malveillant complet. Le rapport assume cette limite et en fait une leçon centrale : en rétro-ingénierie, distinguer ce qui est démontré de ce qui est seulement suggéré fait partie du travail.
-
-      \textbf{Mots-clés :} JavaScript, obfuscation, désobfuscation, rétro-ingénierie, analyse statique, extension de navigateur, sécurité applicative, WebCrypto.
-      \vspace{6pt}
-    \end{minipage}%
-  }
+  \noindent\textcolor{accent}{\rule{\linewidth}{1pt}}\par\vspace{0.35cm}
+  {\small\bfseries\texttt{NOTE DE SYNTHÈSE}}\par\smallskip
+  \small Ce rapport documente l'analyse d'un code JavaScript fortement obfusqué : le fichier principal d'une extension de navigateur, long de \textbf{186\,363 octets sur une seule ligne}. L'objectif n'était pas de produire un désobfuscateur général, mais de comprendre, par une démarche reproductible, comment un programme peut être rendu illisible tout en restant exécutable, et jusqu'où une analyse statique outillée permet de retrouver son sens. La protection reposait principalement sur une table de \textbf{1\,798 fragments de chaînes encodés numériquement}, référencés \textbf{4\,472 fois}, sur le renommage systématique des identifiants (1\,297 identifiants \texttt{\_0x...} distincts), sur la notation par crochets, sur l'obfuscation arithmétique des constantes et sur des pièges syntaxiques destinés à casser les formateurs. La méthode combine une restructuration par \emph{webcrack}, l'extraction du décodeur de chaînes dans un script Node.js maison, la neutralisation des pièges par filtrage textuel, puis la réinjection des chaînes et la fusion des concaténations. Le résultat rend lisibles des appels d'API et des structures de données auparavant invisibles, et révèle des indices sérieux --- champs d'identité, jeton d'accès, déchiffrement AES-GCM via WebCrypto --- sans pour autant suffire, en l'état des artefacts publiés, à prouver un comportement malveillant complet. Le rapport assume cette limite et en fait une leçon centrale : en rétro-ingénierie, distinguer ce qui est démontré de ce qui est seulement suggéré fait partie du travail.
+  \par\smallskip\textbf{Mots-clés :} JavaScript, obfuscation, désobfuscation, rétro-ingénierie, analyse statique, extension de navigateur, sécurité applicative, WebCrypto.
 \end{titlepage}
 
+\renewcommand{\contentsname}{Repères de lecture}
 \tableofcontents
 \newpage
 
@@ -224,7 +222,7 @@ moyenne), stockés comme sous-tableaux ou recomposés au point d'usage par
 concaténation : \texttt{\$1[0x145] + \$1[0x69b]} vaut
 \texttt{"testEventD" + "ispatching"}.
 
-\subsection{Pourquoi le découpage est le cœur de la protection}
+\subsection{Pourquoi le découpage est le coeur de la protection}
 
 Ce découpage en fragments est le point le plus efficace du dispositif, pour
 trois raisons mesurables. D'abord, la table occupe à elle seule environ
@@ -256,12 +254,12 @@ fichier publié ; ils sont donc vérifiables par quiconque clone le dépôt.
 
 \begin{table}[htbp]
 \centering\small
-\begin{tabularx}{\textwidth}{@{}lY@{}}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.5cm}Y@{}}
 \toprule
 \textbf{Fichier} & \textbf{Rôle} \\
 \midrule
 \texttt{obfuscated.js} & Le programme analysé : 186\,363 octets, une seule ligne. \\
-\texttt{extract\_strings.js} & Script maison (33 lignes) : rejoue le décodeur et produit la table de chaînes. \\
+\texttt{extract\_\allowbreak strings.js} & Script maison (33 lignes) : rejoue le décodeur et produit la table de chaînes. \\
 \texttt{rebuild.js} & Script maison (35 lignes) : réinjecte les chaînes dans le code et fusionne les concaténations. \\
 \texttt{deobfuscated.js} & Extrait publié : le décodeur formaté et le début de la table, en décimal. \\
 \texttt{strings.json} & Extrait publié de la table décodée (46 entrées, tronqué). \\
@@ -325,13 +323,14 @@ la vue d'ensemble.
 
 \begin{figure}[htbp]
 \centering
+\resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[node distance=6mm,
   every node/.style={align=center, rounded corners=2pt, minimum height=11mm,
     text width=30mm, font=\small, fill=codebg, draw=rulegray},
   arr/.style={-{Stealth[length=2.2mm]}, color=slate, thick}]
   \node (src) {\texttt{obfuscated.js}\\186\,363 octets, 1 ligne};
   \node (wc) [right=of src] {\emph{webcrack} (AST)\\structure sans sens};
-  \node (ext) [right=of wc] {\texttt{extract\_strings.js}\\rejouage du décodeur};
+  \node (ext) [right=of wc] {\texttt{extract\_\allowbreak strings.js}\\rejouage du décodeur};
   \node (tab) [below=of ext] {Table décodée\\1\,798 fragments};
   \node (reb) [left=of tab] {\texttt{rebuild.js}\\réinjection + fusion};
   \node (out) [left=of reb] {Code lisible\\API et champs visibles};
@@ -341,6 +340,7 @@ la vue d'ensemble.
   \draw[arr] (tab) -- (reb);
   \draw[arr] (reb) -- (out);
 \end{tikzpicture}
+}
 \caption{Chaîne de désobfuscation : l'outil généraliste structure, les scripts
 maison (68 lignes au total) produisent l'essentiel de la valeur sémantique.}
 \label{fig:pipeline}
@@ -684,10 +684,10 @@ que ce rapport a voulu documenter.
 \bibitem{schrittwieser} S. Schrittwieser, S. Katzenbeisser, J. Kinder,
   G. Merzdovnik, E. Weippl, « Protecting Code Against Static and Dynamic
   Analysis », \emph{Information Security Technical Report}, 2016.
-\bibitem{jsobfuscator} \emph{javascript-obfuscator} — obfuscateur JavaScript
+\bibitem{jsobfuscator} \emph{javascript-obfuscator} --- obfuscateur JavaScript
   public (tableau de chaînes, renommage hexadécimal, self-defending).
   \url{https://github.com/javascript-obfuscator/javascript-obfuscator}
-\bibitem{webcrack} \emph{webcrack} — outil de désobfuscation JavaScript fondé
+\bibitem{webcrack} \emph{webcrack} --- outil de désobfuscation JavaScript fondé
   sur l'AST. \url{https://github.com/j4k0xb/webcrack}
 \bibitem{mdn} MDN Web Docs, « Web Crypto API » et \texttt{SubtleCrypto} :
   \texttt{importKey}, \texttt{decrypt}, AES-GCM.
